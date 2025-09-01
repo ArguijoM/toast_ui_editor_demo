@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Editor con Toast UI</title>
+
+  <!-- Librerías necesarias -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/4.6.0/fabric.min.js"></script>
+  <script src="https://uicdn.toast.com/tui.code-snippet/v1.5.0/tui-code-snippet.min.js"></script>
+  <script src="https://uicdn.toast.com/tui-color-picker/v2.2.6/tui-color-picker.js"></script>
+  <link rel="stylesheet" href="https://uicdn.toast.com/tui-image-editor/latest/tui-image-editor.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script src="https://uicdn.toast.com/tui-image-editor/latest/tui-image-editor.min.js"></script>
+
+  <!-- Font Awesome para íconos -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --bg-dark: #1e1e2f;
+      --bg-sidebar: #2a2a3f;
+      --bg-panel: rgba(40, 40, 50, 0.95);
+      --primary-color: #4f8ef7;
+      --accent-color: #f0f0f5;
+      --btn-hover: #3b3b55;
+    }
+
+    /* -------- Reset y base -------- */
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      height: 100%;
+      background-color: var(--bg-dark);
+      color: var(--accent-color);
+    }
+
+    /* -------- Navbar -------- */
+    .navbar {
+      background-color: var(--bg-sidebar);
+      color: var(--accent-color);
+      padding: 0.5rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* -------- Dropdown -------- */
+    .dropdown {
+      position: absolute;
+      left: 1rem;
+    }
+
+    .dropbtn {
+      background-color: var(--bg-sidebar);
+      color: var(--accent-color);
+      padding: 0.5rem 1rem;
+      font-size: 16px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .dropbtn:hover {
+      background-color: var(--btn-hover);
+      color: var(--primary-color);
+    }
+
+    .dropdown-content {
+      display: none;
+      position: absolute;
+      background-color: var(--bg-panel);
+      backdrop-filter: blur(5px);
+      min-width: 160px;
+      z-index: 1;
+      transition: all 0.3s ease;
+    }
+
+    .dropdown-content a {
+      color: var(--accent-color);
+      padding: 12px 16px;
+      text-decoration: none;
+      display: block;
+    }
+
+    .dropdown-content a:hover {
+      background-color: var(--btn-hover);
+      color: var(--primary-color);
+    }
+
+    .dropdown:hover .dropdown-content {
+      display: block;
+    }
+
+    /* -------- Bienvenida -------- */
+    #welcome {
+      text-align: center;
+      padding: 5rem;
+      font-size: 1.5rem;
+    }
+
+    /* -------- Editor -------- */
+    #editor-container {
+      display: none;
+      width: 100%;
+      height: calc(100vh - 50px);
+      display: flex;
+    }
+
+    #editor {
+      flex: 1;
+      height: 100%;
+      background-color: #1c1c1c;
+      /* contraste con la barra lateral */
+    }
+
+    /* Sidebar del editor */
+    #editor-sidebar {
+      width: 60px;
+      background-color: #151515;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 0;
+      border-right: 1px solid #222;
+      position: relative;
+    }
+
+    #editor-sidebar button {
+      background: none;
+      border: none;
+      margin: 10px 0;
+      cursor: pointer;
+      font-size: 20px;
+      color: #8a8a8a;
+      border-radius: 8px;
+      padding: 8px;
+      transition: all 0.2s ease;
+    }
+
+    #editor-sidebar button:hover {
+      color: var(--primary-color);
+      background-color: var(--btn-hover);
+      transform: scale(1.1);
+    }
+
+    /* Slider */
+    #slider-umbral {
+      position: absolute;
+      left: 70px;
+      top: 20px;
+      height: 200px;
+      writing-mode: bt-lr;
+      transform: rotate(270deg);
+      z-index: 10;
+    }
+
+    /* -------- Panel de filtros -------- */
+    .filter-panel {
+      position: absolute;
+      top: 60px;
+      left: 60px;
+      background-color: var(--bg-sidebar);
+      color: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 14px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+      width: fit-content;
+      max-width: 300px;
+      z-index: 9999;
+      transition: transform 0.2s, opacity 0.2s;
+    }
+
+    .filter-panel h4 {
+      margin: 4px 0 8px 0;
+      font-size: 14px;
+    }
+
+    .filter-panel .control-group {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 6px;
+    }
+
+    .filter-panel label {
+      margin-bottom: 2px;
+    }
+
+    .filter-panel input[type=range] {
+      width: 100%;
+    }
+
+    .filter-panel.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .filter-panel.hide {
+      transform: translateY(-20px);
+      opacity: 0;
+    }
+
+    /* -------- Controles de filtros -------- */
+    #filter-controls .control-group {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 6px;
+    }
+
+    #filter-controls label {
+      margin-bottom: 2px;
+    }
+
+    #filter-controls input[type=range] {
+      width: 100%;
+    }
+
+    /* -------- Image editor (TUI) -------- */
+    .tui-image-editor-header-logo {
+      display: none !important;
+    }
+
+    .tui-image-editor-header-buttons {
+      background-color: var(--bg-sidebar);
+      padding: 5px 10px;
+      border-radius: 8px;
+      display: flex;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .tui-image-editor-header-buttons button {
+      background-color: var(--bg-panel);
+      border: none;
+      border-radius: 6px;
+      color: var(--accent-color);
+      font-size: 16px;
+      padding: 6px 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tui-image-editor-header-buttons button:hover {
+      background-color: var(--btn-hover);
+      color: var(--primary-color);
+      transform: scale(1.05);
+    }
+
+    .tui-image-editor-header-buttons button i {
+      pointer-events: none;
+    }
+
+    .tui-image-editor-header-buttons button span {
+      margin-left: 4px;
+    }
+
+    .resize-submenu {
+      position: absolute;
+      left: 60px;
+      /* ajusta según sidebar */
+      top: 100px;
+      background: #2c2c44;
+      border-radius: 8px;
+      padding: 16px;
+      width: 240px;
+      color: #fff;
+      font-size: 14px;
+      z-index: 150;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .resize-submenu.hidden {
+      display: none;
+    }
+
+    .resize-submenu .tie-submenu-title {
+      font-weight: bold;
+      margin-bottom: 12px;
+      font-size: 15px;
+    }
+
+    .resize-row {
+      margin-bottom: 14px;
+    }
+
+    .resize-row label {
+      display: block;
+      margin-bottom: 6px;
+      color: #ccc;
+    }
+
+    .resize-input-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .resize-input-group input[type="number"] {
+      flex: 1;
+      padding: 6px;
+      border: none;
+      border-radius: 4px;
+      background: #1e1e2f;
+      color: #fff;
+      text-align: center;
+      font-size: 14px;
+      -moz-appearance: textfield;
+    }
+
+    .resize-input-group input[type="number"]::-webkit-outer-spin-button,
+    .resize-input-group input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .resize-btn {
+      background: #1e1e2f;
+      border: none;
+      color: #fff;
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .resize-btn:hover {
+      background: #3a3a55;
+    }
+
+    .resize-separator {
+      border: none;
+      border-top: 1px solid #444;
+      margin: 12px 0;
+    }
+
+    .apply-resize {
+      width: 100%;
+      background: #0078ff;
+      border: none;
+      color: white;
+      font-weight: bold;
+      border-radius: 4px;
+      padding: 8px;
+      cursor: pointer;
+    }
+
+    .apply-resize:hover {
+      background: #3399ff;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Barra de navegación -->
+  <div class="navbar">
+    <div class="dropdown">
+      <button class="dropbtn">☰ Menú</button>
+      <div class="dropdown-content">
+        <a href="#" id="abrir-editor">Editor</a>
+      </div>
+    </div>
+    <div>Editor de Imagen con Toast UI</div>
+  </div>
+
+  <!-- Contenido principal -->
+  <div id="welcome">
+    Página principal.
+  </div>
+
+  <!-- Contenedor del editor -->
+  <div id="editor-container">
+    <!-- Barra lateral -->
+    <div id="editor-sidebar">
+      <button title="Nuevo lienzo" id="btn-new-white-bg" style="margin-left: 5px;">
+        <i class="fa-solid fa-file"></i>
+      </button>
+      <button title="Eliminar fondo blanco" id="btn-remove-bg">
+        <i class="fa-solid fa-delete-left"></i>
+      </button>
+      <button title="Agregar Imagenes"><i class="fa-solid fa-images"></i></button>
+      <button title="Guardar diseño" id="btn-save"><i class="fa-solid fa-download"></i></button>
+      <!--<button title="Rescalar lienzo" class="tie-btn-resize" id="btn-resize-canvas"><i
+          class="fa-solid fa-expand"></i></button>-->
+
+    </div>
+
+    <div id="filter-controls" class="filter-panel" style="display:none;">
+      <h4>Filtros de Imagen</h4>
+
+      <div class="control-group">
+        <label>Umbral de blanco: <span id="label-white-threshold">240</span></label>
+        <input type="range" id="slider-white-threshold" min="200" max="255" value="240">
+      </div>
+
+      <div class="control-group">
+        <label>Transparencia: <span id="label-transparency">1</span></label>
+        <input type="range" id="slider-transparency" min="0" max="255" value="1">
+      </div>
+
+      <hr>
+
+      <div class="control-group">
+        <label>Umbral erosión: <span id="label-erosion-threshold">220</span></label>
+        <input type="range" id="slider-erosion-threshold" min="0" max="255" value="220">
+      </div>
+
+      <div class="control-group">
+        <label>Radio erosión: <span id="label-erosion-radius">1</span></label>
+        <input type="range" id="slider-erosion-radius" min="1" max="10" value="1">
+      </div>
+    </div>
+
+
+    <!-- Menú flotante -->
+    <div class="tie-submenu resize-submenu hidden">
+      <div class="tie-submenu-title">Redimensionar Lienzo</div>
+
+      <div class="resize-row">
+        <label for="resize-width">Ancho:</label>
+        <div class="resize-input-group">
+          <button type="button" class="resize-btn dec" data-target="resize-width">-</button>
+          <input type="number" id="resize-width" value="1250" min="200" max="3000" step="10">
+          <button type="button" class="resize-btn inc" data-target="resize-width">+</button>
+        </div>
+      </div>
+
+      <div class="resize-row">
+        <label for="resize-height">Alto:</label>
+        <div class="resize-input-group">
+          <button type="button" class="resize-btn dec" data-target="resize-height">-</button>
+          <input type="number" id="resize-height" value="800" min="200" max="3000" step="10">
+          <button type="button" class="resize-btn inc" data-target="resize-height">+</button>
+        </div>
+      </div>
+
+      <hr class="resize-separator">
+
+      <div class="resize-row">
+        <button class="tui-image-editor-button apply-resize">Aplicar</button>
+      </div>
+    </div>
+
+
+
+    <!-- Controles de Erosión -->
+    <div id="erosion-controls"
+      style="display:none; position:absolute; left:70px; top:60px; background:#222; padding:10px; border-radius:6px; color:white; z-index:20; font-size:14px;">
+      <label>Umbral blanco: <span id="label-threshold">235</span></label><br>
+      <input type="range" id="slider-erosion-threshold" min="200" max="255" value="235" step="1"><br><br>
+
+      <label>Radio erosión: <span id="label-radius">2</span></label><br>
+      <input type="range" id="slider-erosion-radius" min="1" max="5" value="2" step="1">
+    </div>
+
+
+    <div id="editor"></div>
+  </div>
+  <div id="saved-designs" style="display:none; padding:1rem; flex-wrap:wrap; gap:10px; background:#2a2a3f;">
+    <h3 style="width:100%; margin:0 0 10px;">Diseños guardados</h3>
+  </div>
+
+  <script>
+    //Traducciónes
+    const localeES = {
+      'Load': 'Cargar',
+      'Download': 'Descargar',
+      'Zoom In': 'Acercar',
+      'Zoom Out': 'Alejar',
+      'Hand': 'Mano',
+      'History': 'Historial',
+      'Resize': 'Redimensionar',
+      'Crop': 'Recortar',
+      'Delete': 'Eliminar',
+      'Flip': 'Voltear',
+      'Rotate': 'Rotar',
+      'Draw': 'Dibujar',
+      'Shape': 'Forma',
+      'Icon': 'Icono',
+      'Text': 'Texto',
+      'Mask': 'Máscara',
+      'Filter': 'Filtro',
+      'Bold': 'Negrita',
+      'Italic': 'Cursiva',
+      'Underline': 'Subrayado',
+      'Left': 'Izquierda',
+      'Center': 'Centro',
+      'Right': 'Derecha',
+      'Color': 'Color',
+      'Apply': 'Aplicar',
+      'Cancel': 'Cancelar',
+      'Reset': 'Reiniciar',
+      'Delete-all': 'Eliminar todo',
+      'Delete-objects': 'Eliminar objeto(s)',
+      'Range': 'Rango'
+    };
+
+    let editor;
+    let slider = null;
+    let originalImage = null;
+    let baseDataUrl = null;
+
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("welcome").style.display = "none";
+      document.getElementById("editor-container").style.display = "flex";
+      document.getElementById("editor-sidebar").style.display = "flex";
+
+      function createWhiteImageBase64(width = 1250, height = 800) {
+        const canvasTmp = document.createElement('canvas');
+        canvasTmp.width = width;
+        canvasTmp.height = height;
+        const ctx = canvasTmp.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        return canvasTmp.toDataURL('image/png');
+      }
+
+      // Recarga un fondo blanco como si fuera una imagen (para "Nuevo lienzo")
+      function setWhiteBackground() {
+        const whiteImage = createWhiteImageBase64();
+        return editor.loadImageFromURL(whiteImage, 'Fondo blanco').then(() => {
+          if (editor.clearUndoStack) editor.clearUndoStack(); // opcional
+          // abre el menú de dibujo para que se note que está listo (opcional)
+          if (editor.ui && editor.ui.activeMenuEvent) editor.ui.activeMenuEvent('draw');
+        });
+      }
+
+      function estilizarHeaderButtons() {
+        const headerButtons = document.querySelector('.tui-image-editor-header-buttons');
+        if (!headerButtons) return;
+
+        // Botones normales
+        headerButtons.querySelectorAll('button').forEach(btn => {
+          btn.style.backgroundColor = 'var(--bg-panel)';
+          btn.style.color = 'var(--accent-color)';
+          btn.style.borderRadius = '6px';
+          btn.style.transition = 'all 0.2s ease';
+          btn.style.padding = '6px 10px';
+          btn.style.display = 'flex';
+          btn.style.alignItems = 'center';
+          btn.style.justifyContent = 'center';
+
+          btn.addEventListener('mouseenter', () => {
+            btn.style.backgroundColor = 'var(--btn-hover)';
+            btn.style.color = 'var(--primary-color)';
+            btn.style.transform = 'scale(1.05)';
+          });
+          btn.addEventListener('mouseleave', () => {
+            btn.style.backgroundColor = 'var(--bg-panel)';
+            btn.style.color = 'var(--accent-color)';
+            btn.style.transform = 'scale(1)';
+          });
+        });
+
+        // Botón cargar (input[type=file])
+        const loadBtn = headerButtons.querySelector('.tui-image-editor-load-btn');
+        if (loadBtn) {
+          // Aplica estilos al input y su contenedor inmediato
+          const wrapper = loadBtn.parentElement;
+          wrapper.style.backgroundColor = 'var(--bg-panel)';
+          wrapper.style.color = 'var(--accent-color)';
+          wrapper.style.borderRadius = '6px';
+          wrapper.style.padding = '6px 10px';
+          wrapper.style.display = 'flex';
+          wrapper.style.alignItems = 'center';
+          wrapper.style.justifyContent = 'center';
+          wrapper.style.cursor = 'pointer';
+          wrapper.style.transition = 'all 0.2s ease';
+
+          // Hover
+          wrapper.addEventListener('mouseenter', () => {
+            wrapper.style.backgroundColor = 'var(--btn-hover)';
+            wrapper.style.color = 'var(--primary-color)';
+            wrapper.style.transform = 'scale(1.05)';
+          });
+          wrapper.addEventListener('mouseleave', () => {
+            wrapper.style.backgroundColor = 'var(--bg-panel)';
+            wrapper.style.color = 'var(--accent-color)';
+            wrapper.style.transform = 'scale(1)';
+          });
+
+          // Input interno invisible
+          loadBtn.style.opacity = 0;
+          loadBtn.style.position = 'absolute';
+          loadBtn.style.width = '100%';
+          loadBtn.style.height = '100%';
+          loadBtn.style.left = 0;
+          loadBtn.style.top = 0;
+          loadBtn.style.cursor = 'pointer';
+        }
+      }
+
+
+
+
+
+      if (!editor) {
+        const whiteImage = createWhiteImageBase64(1250, 800);
+
+        editor = new tui.ImageEditor(document.querySelector('#editor'), {
+          includeUI: {
+            // Carga la "imagen" blanca desde el inicio
+            loadImage: { path: whiteImage, name: 'Fondo blanco' },
+            menu: ['crop', 'flip', 'rotate', 'draw', 'icon', 'text'],
+            uiSize: { width: '100%', height: '100%' },
+            menuBarPosition: 'bottom',
+            locale: localeES,
+          },
+          cssMaxWidth: 1000,
+          cssMaxHeight: 800,
+          selectionStyle: { cornerSize: 20, rotatingPointOffset: 70 },
+        });
+        estilizarHeaderButtons();
+
+
+
+        // Crear input para múltiples archivos, solo una vez (al iniciar editor)
+        const inputMultiIcon = document.createElement('input');
+        inputMultiIcon.type = 'file';
+        inputMultiIcon.accept = 'image/*';
+        inputMultiIcon.multiple = true;  // Permitir varios íconos
+        inputMultiIcon.style.display = 'none';
+        document.body.appendChild(inputMultiIcon);
+
+        // Al hacer click en botón "Icono", abrir selector archivos
+        document.querySelector('#editor-sidebar button[title="Agregar Imagenes"]').addEventListener('click', () => {
+          inputMultiIcon.click();
+        });
+
+        // Genera un fondo blanco en base64
+        function createWhiteImageBase64(width, height) {
+          const canvasTmp = document.createElement('canvas');
+          canvasTmp.width = width;
+          canvasTmp.height = height;
+          const ctx = canvasTmp.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          return canvasTmp.toDataURL('image/png');
+        }
+
+        // Coloca un rectángulo blanco como fondo fijo
+        // Genera un fondo blanco y lo carga como imagen
+        function setWhiteBackground() {
+          const tmpCanvas = document.createElement('canvas');
+          const width = 1250;
+          const height = 800;
+          tmpCanvas.width = width;
+          tmpCanvas.height = height;
+
+          const ctx = tmpCanvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+
+          const whiteImage = tmpCanvas.toDataURL('image/png');
+
+          // muy importante: usar la promesa
+          return editor.loadImageFromURL(whiteImage, 'Fondo blanco').then(() => {
+            console.log('Fondo blanco cargado');
+          });
+        }
+
+
+
+        // Agregar íconos encima
+        function addImageToCanvas(url) {
+          const canvas = editor._graphics.getCanvas();
+
+          fabric.Image.fromURL(url, (img) => {
+            img.set({
+              left: canvas.getWidth() / 2,
+              top: canvas.getHeight() / 2,
+              originX: 'center',
+              originY: 'center',
+              selectable: true,
+            });
+
+            // Escalar solo si es demasiado grande
+
+
+            canvas.add(img);
+            canvas.setActiveObject(img);
+            canvas.requestRenderAll();
+
+
+          });
+        }
+
+        // Evento al elegir íconos
+        inputMultiIcon.addEventListener('change', (e) => {
+          const files = e.target.files;
+          if (!files || files.length === 0) return;
+
+          // 1) No recargues fondo blanco aquí
+
+          // 2) Agregar imágenes encima
+          Array.from(files).forEach((file) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              // 🔥 usa directamente la DataURL del archivo como base
+              originalImageBase = ev.target.result;
+              addImageToCanvas(ev.target.result);
+            };
+            reader.readAsDataURL(file);
+          });
+        });
+
+
+      }
+    });
+
+
+    // Aquí está el listener para el botón "Nuevo fondo blanco", fuera del evento "abrir-editor"
+    // Botón "Nuevo lienzo"
+    document.getElementById("btn-new-white-bg").addEventListener("click", () => {
+      if (!editor) return;
+
+      // Crear un lienzo en blanco
+      const canvas = document.createElement("canvas");
+      canvas.width = 1000; //puedes ajustar tamaño
+      canvas.height = 800;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; // fondo blanco
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Cargar lienzo en editor
+      editor.loadImageFromURL(canvas.toDataURL(), "Nuevo lienzo").then(() => {
+        console.log("Nuevo lienzo creado");
+
+        // 🔥 Limpieza de capas previas
+        if (editor.clearObjects) {
+          editor.clearObjects(); // elimina objetos adicionales si existen
+        }
+
+        // 🔥 Opcional: resetear historial (para que "deshacer" no traiga imágenes viejas)
+        if (editor._invoker && editor._invoker.clearUndoStack) {
+          editor._invoker.clearUndoStack();
+        }
+      });
+      originalImageDataURL = null;
+      originalCanvasDataURL = null;
+    });
+
+
+
+    function setWhiteBackground() {
+      const tmpCanvas = document.createElement('canvas');
+      const width = 1250;
+      const height = 800;
+      tmpCanvas.width = width;
+      tmpCanvas.height = height;
+
+      const ctx = tmpCanvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+
+      const whiteImage = tmpCanvas.toDataURL('image/png');
+
+      // 👇 muy importante: usar la promesa
+      return editor.loadImageFromURL(whiteImage, 'Fondo blanco').then(() => {
+        console.log('Fondo blanco cargado');
+      });
+    }
+
+
+
+
+    document.addEventListener("click", (e) => {
+      if (
+        slider &&
+        slider.style.display === "block" &&
+        !e.target.closest("#btn-remove-bg") &&
+        !e.target.closest("#slider-umbral")
+      ) {
+        slider.style.display = "none";
+      }
+    });
+
+    function aplicarEliminacionDeFondo(img, threshold) {
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = img.width;
+      offCanvas.height = img.height;
+      const ctx = offCanvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+
+      const imageData = ctx.getImageData(0, 0, offCanvas.width, offCanvas.height);
+      const data = imageData.data;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i],
+          g = data[i + 1],
+          b = data[i + 2];
+        if (r > threshold && g > threshold && b > threshold) {
+          data[i + 3] = 0; // transparente
+        }
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+
+      editor.loadImageFromURL(offCanvas.toDataURL(), 'Sin fondo blanco');
+    }
+
+
+
+    function cleanEdges(ctx, width, height, options = {}) {
+      let imgData = ctx.getImageData(0, 0, width, height);
+      let data = imgData.data;
+
+      const whiteThreshold = options.whiteThreshold || 240; // umbral de luminosidad
+      const tolerance = options.tolerance || 15;            // tolerancia de color (RGB similares)
+      const radius = options.radius || 1;                   // radio de erosión (1 = suave, >2 = agresivo)
+
+      // ---------------------------
+      // Función auxiliar para detectar casi blanco
+      function isNearWhite(r, g, b) {
+        const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+        const similar = (Math.abs(r - g) < tolerance &&
+          Math.abs(r - b) < tolerance &&
+          Math.abs(g - b) < tolerance);
+        return luminance > whiteThreshold && similar;
+      }
+
+      // 1. Crear máscara de píxeles a eliminar
+      let mask = new Uint8Array(width * height);
+      for (let i = 0; i < data.length; i += 4) {
+        let r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+        if (isNearWhite(r, g, b) || a < 255) {
+          mask[i / 4] = 1;
+        }
+      }
+
+      // 2. Erosión (expande zona transparente en un radio)
+      let eroded = new Uint8Array(mask);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (mask[y * width + x] === 1) {
+            for (let dy = -radius; dy <= radius; dy++) {
+              for (let dx = -radius; dx <= radius; dx++) {
+                let nx = x + dx, ny = y + dy;
+                if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+                  eroded[ny * width + nx] = 1;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Aplicar transparencia gradual
+      for (let i = 0; i < eroded.length; i++) {
+        if (eroded[i] === 1) {
+          let idx = i * 4;
+          let r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          let luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+
+          // Más cerca del blanco = más transparente
+          let alphaFactor = Math.min(1, (luminance - whiteThreshold) / (255 - whiteThreshold));
+          data[idx + 3] = Math.floor(255 * (1 - alphaFactor));
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    let originalImageBase = null;      // Imagen original cargada
+    let processedBaseImage = null;     // Imagen intermedia sobre la que aplicamos filtros
+    let imagenOriginal = null; // Copia base del lienzo
+    let originalImageDataURL = null;
+    let originalCanvasDataURL = null;
+    // --- BOTÓN ELIMINAR FONDO BLANCO ---
+    document.querySelector('#editor-sidebar button[title="Eliminar fondo blanco"]').addEventListener('click', () => {
+      if (!editor) return;
+
+      originalImageDataURL = null;
+      originalCanvasDataURL = null;
+      if (!originalCanvasDataURL) {
+        const fabricCanvas = editor._graphics.getCanvas();
+        originalCanvasDataURL = fabricCanvas.toDataURL({
+          format: 'png',
+          multiplier: 1,
+          enableRetinaScaling: true
+        });
+        console.log("Imagen original del canvas guardada.");
+      }
+
+
+      const fabricCanvas = editor._graphics.getCanvas();
+      imagenOriginal = new Image();
+      imagenOriginal.src = fabricCanvas.toDataURL({
+        format: 'png',
+        multiplier: 1,
+        enableRetinaScaling: true
+      });
+      const activeObject = fabricCanvas.getActiveObject();
+
+      if (activeObject && activeObject.type === 'image') {
+        // Guardar la imagen activa como base
+        originalImageBase = activeObject.toDataURL({
+          format: 'png',
+          multiplier: 1,
+          enableRetinaScaling: true
+        });
+      } else {
+        // Si no hay objeto activo, usar todo el canvas
+        originalImageBase = fabricCanvas.toDataURL({
+          format: 'png',
+          multiplier: 1,
+          enableRetinaScaling: true
+        });
+      }
+
+      sliderWhiteThreshold.value = 240;
+      sliderTransparency.value = 1;
+      sliderErosionThreshold.value = 220;
+      sliderErosionRadius.value = 1;
+
+      labelWhiteThreshold.textContent = sliderWhiteThreshold.value;
+      labelTransparency.textContent = sliderTransparency.value;
+      labelErosionThreshold.textContent = sliderErosionThreshold.value;
+      labelErosionRadius.textContent = sliderErosionRadius.value;
+
+      // Mostrar sliders combinados
+      document.getElementById("filter-controls").style.display = "block";
+
+      aplicarFiltros(); // aplicar con valores iniciales
+    });
+
+    // --- SLIDERS: BLANCO Y TRANSPARENCIA + EROSIÓN ---
+    const sliderWhiteThreshold = document.getElementById("slider-white-threshold");
+    const sliderTransparency = document.getElementById("slider-transparency");
+    const sliderErosionThreshold = document.getElementById("slider-erosion-threshold");
+    const sliderErosionRadius = document.getElementById("slider-erosion-radius");
+
+    const labelWhiteThreshold = document.getElementById("label-white-threshold");
+    const labelTransparency = document.getElementById("label-transparency");
+    const labelErosionThreshold = document.getElementById("label-erosion-threshold");
+    const labelErosionRadius = document.getElementById("label-erosion-radius");
+
+    // ---- FUNCIÓN CENTRAL DE FILTROS ----
+    function capturarImagenEditor() {
+      return editor.toDataURL(); // Esto devuelve la imagen del lienzo
+    }
+
+
+    async function aplicarFiltros() {
+      if (!originalCanvasDataURL) return;
+
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+
+      img.onload = () => {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = w;
+        offCanvas.height = h;
+        const ctx = offCanvas.getContext('2d');
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const imageData = ctx.getImageData(0, 0, w, h);
+        const data = imageData.data;
+
+        const whiteThreshold = parseInt(sliderWhiteThreshold.value, 10) || 240;
+        let transparency = parseInt(sliderTransparency.value, 10);
+        transparency = Math.max(0, Math.min(255, transparency));
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          if (r >= whiteThreshold && g >= whiteThreshold && b >= whiteThreshold) {
+            data[i + 3] = transparency;
+          }
+        }
+        ctx.putImageData(imageData, 0, 0);
+
+        // Erosión de bordes
+        cleanEdges(ctx, w, h, {
+          whiteThreshold: parseInt(sliderErosionThreshold.value, 10) || 220,
+          tolerance: 20,
+          radius: parseInt(sliderErosionRadius.value, 10) || 1
+        });
+
+        const resultado = offCanvas.toDataURL("image/png");
+        editor.loadImageFromURL(resultado, "Lienzo filtrado")
+          .catch(err => console.error("Error cargando imagen filtrada:", err));
+      };
+
+      img.src = originalCanvasDataURL; // 🔥 Siempre usamos la captura completa original
+    }
+
+    let isProcessing = false;
+
+    async function aplicarFiltrosSeguro() {
+      if (isProcessing) {
+        console.warn("Procesamiento en curso... Ignorado.");
+        return;
+      }
+      isProcessing = true;
+
+      try {
+        await aplicarFiltros();
+      } catch (err) {
+        console.error("Error al aplicar filtros:", err);
+      } finally {
+        isProcessing = false;
+      }
+    }
+
+    let debounceTimer;
+    function onSliderChange() {
+      // Actualizar labels
+      labelWhiteThreshold.textContent = sliderWhiteThreshold.value;
+      labelTransparency.textContent = sliderTransparency.value;
+      labelErosionThreshold.textContent = sliderErosionThreshold.value;
+      labelErosionRadius.textContent = sliderErosionRadius.value;
+
+      // Debounce para aplicar filtros
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        aplicarFiltrosSeguro();
+      }, 300);
+    }
+
+
+
+    sliderWhiteThreshold.addEventListener("input", onSliderChange);
+    sliderTransparency.addEventListener("input", onSliderChange);
+    sliderErosionThreshold.addEventListener("input", onSliderChange);
+    sliderErosionRadius.addEventListener("input", onSliderChange);
+
+
+    const filterPanel = document.getElementById("filter-controls");
+
+    // Mostrar panel al presionar el botón "Eliminar fondo blanco"
+    document.querySelector('#editor-sidebar button[title="Eliminar fondo blanco"]').addEventListener('click', (e) => {
+      e.stopPropagation(); // evita que el click lo cierre inmediatamente
+      filterPanel.style.display = "block";
+    });
+
+    // Ocultar panel al hacer clic fuera
+    document.addEventListener("click", (e) => {
+      if (filterPanel.style.display === "block" && !filterPanel.contains(e.target)) {
+        filterPanel.style.display = "none";
+      }
+    });
+
+
+    // Contenedor de diseños guardados
+    const savedDesignsContainer = document.getElementById("saved-designs");
+    let savedDesigns = [];
+
+    // Botón guardar
+    document.getElementById("btn-save").addEventListener("click", () => {
+      if (!editor) return;
+
+      const dataUrl = editor.toDataURL();
+      savedDesigns.push(dataUrl);
+
+      // Crear contenedor del diseño
+      const designWrapper = document.createElement("div");
+      designWrapper.style.position = "relative";
+      designWrapper.style.display = "inline-block";
+
+      // Miniatura
+      const thumb = document.createElement("img");
+      thumb.src = dataUrl;
+      thumb.style.width = "120px";
+      thumb.style.height = "auto";
+      thumb.style.cursor = "pointer";
+      thumb.style.border = "2px solid var(--accent-color)";
+      thumb.style.borderRadius = "6px";
+
+      // Al hacer click en la miniatura → cargar en editor
+      thumb.addEventListener("click", () => {
+        editor.loadImageFromURL(dataUrl, "Diseño guardado").then(() => {
+          console.log("Diseño cargado en el editor");
+        });
+      });
+
+      // 🔥 Botón eliminar
+      const deleteBtn = document.createElement("button");
+      deleteBtn.innerHTML = "❌";
+      deleteBtn.style.position = "absolute";
+      deleteBtn.style.top = "4px";
+      deleteBtn.style.right = "4px";
+      deleteBtn.style.background = "rgba(0,0,0,0.6)";
+      deleteBtn.style.color = "white";
+      deleteBtn.style.border = "none";
+      deleteBtn.style.cursor = "pointer";
+      deleteBtn.style.fontSize = "12px";
+      deleteBtn.style.padding = "2px 4px";
+      deleteBtn.style.borderRadius = "4px";
+
+      deleteBtn.addEventListener("click", (e) => {
+        e.stopPropagation(); // evitar que cargue la imagen al hacer click
+        designWrapper.remove();
+        savedDesigns = savedDesigns.filter(img => img !== dataUrl);
+      });
+
+      // 🔥 Botón descargar
+      const downloadBtn = document.createElement("button");
+      downloadBtn.innerHTML = "⬇️";
+      downloadBtn.style.position = "absolute";
+      downloadBtn.style.top = "4px";
+      downloadBtn.style.right = "28px"; // un poco a la izquierda del ❌
+      downloadBtn.style.background = "rgba(0,0,0,0.6)";
+      downloadBtn.style.color = "white";
+      downloadBtn.style.border = "none";
+      downloadBtn.style.cursor = "pointer";
+      downloadBtn.style.fontSize = "12px";
+      downloadBtn.style.padding = "2px 4px";
+      downloadBtn.style.borderRadius = "4px";
+
+      downloadBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const a = document.createElement("a");
+        a.href = dataUrl;
+        a.download = "diseno.png";
+        a.click();
+      });
+
+      // Ensamblar
+      designWrapper.appendChild(thumb);
+      designWrapper.appendChild(deleteBtn);
+      designWrapper.appendChild(downloadBtn);
+
+      savedDesignsContainer.style.display = "flex";
+      savedDesignsContainer.appendChild(designWrapper);
+    });
+
+    const btnResize = document.querySelector(".tie-btn-resize");
+    const submenuResize = document.querySelector(".resize-submenu");
+    const btnApplyResize = document.querySelector(".apply-resize");
+
+    const inputW = document.getElementById("resize-width");
+    const inputH = document.getElementById("resize-height");
+
+    // Mostrar / ocultar menú
+    btnResize.addEventListener("click", () => {
+      submenuResize.classList.toggle("hidden");
+
+      const canvas = editor._graphics.getCanvas();
+      inputW.value = canvas.getWidth();
+      inputH.value = canvas.getHeight();
+    });
+
+    // Botones + y -
+    document.querySelectorAll(".resize-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = document.getElementById(btn.dataset.target);
+        const step = parseInt(target.step) || 10;
+        let value = parseInt(target.value) || 0;
+
+        if (btn.classList.contains("inc")) value += step;
+        if (btn.classList.contains("dec")) value -= step;
+
+        if (value >= target.min && value <= target.max) {
+          target.value = value;
+        }
+      });
+    });
+
+    // Aplicar resize
+    btnApplyResize.addEventListener("click", () => {
+      const newW = parseInt(inputW.value, 10);
+      const newH = parseInt(inputH.value, 10);
+
+      const canvas = editor._graphics.getCanvas();
+
+      // Guardar el centro actual del canvas
+      const centerX = canvas.getWidth() / 2;
+      const centerY = canvas.getHeight() / 2;
+
+      // Cambiar tamaño del canvas
+      canvas.setWidth(newW);
+      canvas.setHeight(newH);
+
+      // Ajustar contenedor
+      const container = editor._graphics.getCanvasElement().parentNode;
+      container.style.width = newW + "px";
+      container.style.height = newH + "px";
+
+      // Recentrar todos los objetos
+      canvas.getObjects().forEach(obj => {
+        obj.left += (newW - canvas.width) / 2;
+        obj.top += (newH - canvas.height) / 2;
+        obj.setCoords();
+      });
+
+      canvas.requestRenderAll();
+
+      // Redimensionar editor TUI
+      if (editor.ui && editor.ui.resizeEditor) {
+        editor.ui.resizeEditor({ width: newW, height: newH });
+      }
+
+      submenuResize.classList.add("hidden");
+    });
+
+
+
+
+  </script>
+</body>
+
+</html>
